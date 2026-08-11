@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, RotateCcw, Trash2, Check, Play, Timer, Pencil } from 'lucide-react';
+import { Plus, RotateCcw, Trash2, Check, Play, Timer, Pencil, Clock, GripVertical } from 'lucide-react';
 
 export default function TodayFloorCard({
   floorItems,
@@ -9,7 +9,8 @@ export default function TodayFloorCard({
   onDeleteItem,
   onResetFloor,
   activeTaskId,
-  onStartTask
+  onStartTask,
+  onReorderItems
 }) {
   const [isAdding, setIsAdding] = useState(false);
   const [title, setTitle] = useState('');
@@ -21,6 +22,42 @@ export default function TodayFloorCard({
   const [editTitle, setEditTitle] = useState('');
   const [editSubtitle, setEditSubtitle] = useState('');
   const [editEstimatedMinutes, setEditEstimatedMinutes] = useState(25);
+
+  // Drag & Drop State
+  const [draggedIndex, setDraggedIndex] = useState(null);
+
+  // Calculate total time metrics across all tasks on the floor
+  const totalEstMinutes = floorItems.reduce((acc, item) => acc + (item.estimatedMinutes || 25), 0);
+  const totalElapsedSeconds = floorItems.reduce((acc, item) => acc + (item.elapsedSeconds || 0), 0);
+  const totalEstHours = (totalEstMinutes / 60).toFixed(1);
+  const totalPomodoros = Math.ceil(totalEstMinutes / 25);
+  const completedCount = floorItems.filter(i => i.completed).length;
+
+  const handleDragStart = (e, index) => {
+    setDraggedIndex(index);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', index);
+  };
+
+  const handleDragOver = (e, index) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+
+    if (draggedIndex === null || draggedIndex === index) return;
+
+    if (onReorderItems) {
+      const updated = [...floorItems];
+      const draggedItem = updated[draggedIndex];
+      updated.splice(draggedIndex, 1);
+      updated.splice(index, 0, draggedItem);
+      setDraggedIndex(index);
+      onReorderItems(updated);
+    }
+  };
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null);
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -87,6 +124,40 @@ export default function TodayFloorCard({
           </button>
         </div>
       </div>
+
+      {/* Total Planned Time Summary Banner */}
+      {floorItems.length > 0 && (
+        <div style={{
+          backgroundColor: '#F8FAFC',
+          border: '1px solid #E2E8F0',
+          borderRadius: '12px',
+          padding: '0.85rem 1.1rem',
+          marginBottom: '1rem',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '0.75rem'
+        }}>
+          <div>
+            <div style={{ fontSize: '0.72rem', fontWeight: '800', color: '#64748B', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+              TOTAL PLANNED TIME TODAY
+            </div>
+            <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#15803D', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
+              <Clock size={18} /> {totalEstMinutes}m ({totalEstHours} hrs · ~{totalPomodoros} Pomodoros)
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.78rem', fontWeight: '800', color: '#1E293B', backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', padding: '0.35rem 0.75rem', borderRadius: '8px' }}>
+              {completedCount} / {floorItems.length} Tasks Done
+            </span>
+            <span style={{ fontSize: '0.78rem', fontWeight: '800', color: '#15803D', backgroundColor: '#DCFCE7', border: '1px solid #86EFAC', padding: '0.35rem 0.75rem', borderRadius: '8px' }}>
+              ⏱ {Math.floor(totalElapsedSeconds / 60)}m Tracked
+            </span>
+          </div>
+        </div>
+      )}
 
       {isAdding && (
         <form onSubmit={handleSubmit} className="floor-add-form">
@@ -176,12 +247,13 @@ export default function TodayFloorCard({
           </div>
         )}
 
-        {floorItems.map((item) => {
+        {floorItems.map((item, index) => {
           const isTaskActive = activeTaskId === item.id;
           const minsElapsed = Math.floor((item.elapsedSeconds || 0) / 60);
           const estMins = item.estimatedMinutes || 25;
           const isOvertime = minsElapsed >= estMins;
           const isEditingThis = editingTaskId === item.id;
+          const isBeingDragged = draggedIndex === index;
           
           if (isEditingThis) {
             return (
@@ -233,9 +305,34 @@ export default function TodayFloorCard({
             <div
               key={item.id}
               className={`floor-item ${item.completed ? 'completed' : ''}`}
+              draggable={!isEditingThis}
+              onDragStart={(e) => handleDragStart(e, index)}
+              onDragOver={(e) => handleDragOver(e, index)}
+              onDragEnd={handleDragEnd}
               onClick={() => onToggleItem(item.id)}
-              style={isTaskActive ? { border: '1px solid #15803D', backgroundColor: '#F0FDF4' } : {}}
+              style={{
+                ...(isTaskActive ? { border: '1px solid #15803D', backgroundColor: '#F0FDF4' } : {}),
+                ...(isBeingDragged ? { opacity: 0.4, border: '2px dashed #15803D', backgroundColor: '#DCFCE7' } : {}),
+                cursor: 'grab'
+              }}
             >
+              {/* Drag Grip Handle */}
+              {onReorderItems && floorItems.length > 1 && (
+                <div
+                  style={{
+                    color: '#94A3B8',
+                    display: 'flex',
+                    alignItems: 'center',
+                    marginRight: '2px',
+                    cursor: 'grab'
+                  }}
+                  title="Drag to reorder task"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <GripVertical size={18} />
+                </div>
+              )}
+
               <div className={`custom-checkbox ${item.completed ? 'checked' : ''}`}>
                 {item.completed && <Check size={14} strokeWidth={3} />}
               </div>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertCircle, CheckCircle2, Trash2 } from 'lucide-react';
 
-export default function TodayLogCard({ logs, onClearToday }) {
+export default function TodayLogCard({ logs, onClearToday, onDeleteLogItem }) {
   // Calculate Drift breakdown per category for today
   const driftMap = {};
   let totalDriftMins = 0;
@@ -85,13 +85,27 @@ export default function TodayLogCard({ logs, onClearToday }) {
                   )}
                 </div>
 
-                <div className="tl-log-details">
+                <div className="tl-log-details" style={{ flex: 1 }}>
                   <span className="log-reason">{item.reason}</span>
                   {item.note && <span className="log-note"> — "{item.note}"</span>}
                 </div>
 
                 {isDrift && item.driftMinutes > 0 && (
                   <span className="tl-log-drift-badge">+{item.driftMinutes}m drift</span>
+                )}
+
+                {onDeleteLogItem && (
+                  <button
+                    type="button"
+                    style={{
+                      background: 'none', border: 'none', cursor: 'pointer', padding: '4px',
+                      color: '#94A3B8', marginLeft: '8px', display: 'inline-flex', alignItems: 'center'
+                    }}
+                    onClick={() => onDeleteLogItem(index)}
+                    title="Delete log entry"
+                  >
+                    <Trash2 size={14} />
+                  </button>
                 )}
               </div>
             );

@@ -14,9 +14,9 @@ import HydrationAlertModal from './components/HydrationAlertModal';
 import OvertimeModal from './components/OvertimeModal';
 import TaskOvertimeModal from './components/TaskOvertimeModal';
 import SchedulePlannerModal from './components/SchedulePlannerModal';
-import DailyLogsArchive from './components/DailyLogsArchive';
 import MonthlyAnalytics from './components/MonthlyAnalytics';
 import AuthModal from './components/AuthModal';
+import FocusForestModal from './components/FocusForestModal';
 
 import { initialFloorItems, initialScheduleBlocks, loadAppData, saveAppData } from './utils/storage';
 import { loadHistoryData, saveDayHistory, calculateStreak, getLocalDateString } from './utils/historyStorage';
@@ -108,6 +108,7 @@ export default function App() {
   const [overtimeTask, setOvertimeTask] = useState(null);
   const [activeTaskId, setActiveTaskId] = useState(null);
   const [isPlannerOpen, setIsPlannerOpen] = useState(false);
+  const [isForestModalOpen, setIsForestModalOpen] = useState(false);
 
   // Calculate Streaks
   const streakInfo = calculateStreak(historyData);
@@ -426,6 +427,9 @@ export default function App() {
           });
         }, 300); // slight delay for dramatic effect
       }
+    } else {
+      // Task was unchecked/untoggled — remove completion log for this task
+      setLogs((prev) => prev.filter(log => !(log.reason && log.reason.includes(`Completed Floor task: ${targetItem.title}`))));
     }
   };
 
@@ -439,12 +443,27 @@ export default function App() {
     );
   };
 
+  const handleReorderFloorItems = (newItems) => {
+    setFloorItems(newItems);
+  };
+
   const handleDeleteFloorItem = (id) => {
+    const targetItem = floorItems.find((item) => item.id === id);
     setFloorItems((prev) => prev.filter((item) => item.id !== id));
+    
+    // Automatically remove logs related to this deleted task
+    if (targetItem) {
+      setLogs((prev) => prev.filter((log) => !(log.reason && log.reason.includes(targetItem.title))));
+    }
+
     if (activeTaskId === id) {
       setActiveTaskId(null);
       setIsRunning(false);
     }
+  };
+
+  const handleDeleteLogItem = (indexToDelete) => {
+    setLogs((prev) => prev.filter((_, i) => i !== indexToDelete));
   };
 
   const handleResetFloor = () => {
@@ -560,11 +579,13 @@ export default function App() {
                     onResetFloor={handleResetFloor}
                     activeTaskId={activeTaskId}
                     onStartTask={handleStartTask}
+                    onReorderItems={handleReorderFloorItems}
                   />
 
                   <TodayLogCard
                     logs={logs}
                     onClearToday={handleClearToday}
+                    onDeleteLogItem={handleDeleteLogItem}
                   />
                 </>
               )}
@@ -574,23 +595,57 @@ export default function App() {
             {!isZenMode && (
               <div className="app-side-column">
                 {/* Gamification: Virtual Tree */}
-                <div style={{
-                  backgroundColor: '#F0FDF4',
-                  border: '1px solid #BBF7D0',
-                  borderRadius: '14px',
-                  padding: '1rem 1.1rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.85rem'
-                }}>
-                  <div style={{ fontSize: '2.5rem', lineHeight: 1 }}>{treeEmoji}</div>
-                  <div>
-                    <h4 style={{ margin: '0 0 0.2rem 0', color: '#166534', fontSize: '0.95rem', fontWeight: '800' }}>Today's Focus Forest</h4>
-                    <p style={{ margin: 0, color: '#15803D', fontSize: '0.82rem', fontWeight: '600' }}>
-                      {treeStageText} <span style={{ opacity: 0.75, fontSize: '0.75rem' }}>(Level {pomodorosCompleted})</span>
-                    </p>
-                  </div>
-                </div>
+                {(() => {
+                  const currentPomSecs = timerMode === 'focus' ? (selectedFocusDuration - timeLeft) : selectedFocusDuration;
+                  const pomProgressPct = isRunning && timerMode === 'focus' 
+                    ? Math.min(100, Math.max(0, Math.round((currentPomSecs / selectedFocusDuration) * 100)))
+                    : (pomodorosCompleted > 0 ? 100 : 0);
+
+                  return (
+                    <div
+                      style={{
+                        backgroundColor: '#F0FDF4',
+                        border: '1.5px solid #86EFAC',
+                        borderRadius: '14px',
+                        padding: '1rem 1.1rem',
+                        cursor: 'pointer',
+                        transition: 'all 0.2s ease',
+                        boxShadow: '0 4px 12px rgba(22, 163, 74, 0.08)'
+                      }}
+                      onClick={() => setIsForestModalOpen(true)}
+                      title="Click to view your Barren Area & Forest Plot"
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                          <div style={{ fontSize: '2.4rem', lineHeight: 1 }}>{treeEmoji}</div>
+                          <div>
+                            <h4 style={{ margin: '0 0 0.15rem 0', color: '#166534', fontSize: '0.95rem', fontWeight: '800' }}>
+                              Today's Focus Forest
+                            </h4>
+                            <p style={{ margin: 0, color: '#15803D', fontSize: '0.82rem', fontWeight: '700' }}>
+                              {treeStageText} <span style={{ color: '#166534', fontWeight: '800' }}>(Level {pomodorosCompleted})</span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#15803D', backgroundColor: '#FFFFFF', padding: '0.3rem 0.6rem', borderRadius: '6px', border: '1px solid #86EFAC' }}>
+                          🌱 View Land
+                        </span>
+                      </div>
+
+                      {/* Single Line Diagram Progress Bar */}
+                      <div style={{ marginTop: '0.4rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', fontWeight: '800', color: '#166534', marginBottom: '0.2rem' }}>
+                          <span>GROWTH PROGRESS</span>
+                          <span>{pomProgressPct}%</span>
+                        </div>
+                        <div style={{ width: '100%', height: '7px', backgroundColor: '#DCFCE7', borderRadius: '999px', overflow: 'hidden', border: '1px solid #86EFAC' }}>
+                          <div style={{ width: `${Math.max(4, pomProgressPct)}%`, height: '100%', backgroundColor: '#16A34A', borderRadius: '999px', transition: 'width 0.3s ease' }} />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <HydrationWidget
                   waterGlasses={waterGlasses}
@@ -705,6 +760,18 @@ export default function App() {
         onClose={() => setIsAuthModalOpen(false)}
         activeUser={activeUser}
         onUserChanged={handleUserChanged}
+      />
+
+      <FocusForestModal
+        isOpen={isForestModalOpen}
+        onClose={() => setIsForestModalOpen(false)}
+        pomodorosCompleted={pomodorosCompleted}
+        minFocused={minFocused}
+        driftsLogged={driftsLogged}
+        selectedFocusDuration={selectedFocusDuration}
+        timeLeft={timeLeft}
+        isRunning={isRunning}
+        timerMode={timerMode}
       />
     </div>
   );
