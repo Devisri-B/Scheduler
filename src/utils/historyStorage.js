@@ -1,5 +1,12 @@
 const HISTORY_KEY = 'focus_history_records_v1';
 
+export function getLocalDateString(d = new Date()) {
+  const year = d.getFullYear();
+  const month = (d.getMonth() + 1).toString().padStart(2, '0');
+  const day = d.getDate().toString().padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export function loadHistoryData() {
   try {
     const raw = localStorage.getItem(HISTORY_KEY);
@@ -38,7 +45,7 @@ export function calculateStreak(historyData) {
   let maxStreak = 0;
   let tempStreak = 0;
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getLocalDateString();
 
   // Calculate streaks
   for (let i = 0; i < dates.length; i++) {
@@ -54,7 +61,7 @@ export function calculateStreak(historyData) {
   // Current consecutive streak ending today or yesterday
   let checkDate = new Date();
   while (true) {
-    const dateStr = checkDate.toISOString().split('T')[0];
+    const dateStr = getLocalDateString(checkDate);
     const day = historyData[dateStr];
     if (day && (day.pomodorosCompleted > 0 || day.floorCompletedCount > 0)) {
       currentStreak++;
@@ -82,14 +89,19 @@ export function calculateMonthlyStats(historyData, year, month) {
   let floorSuccessDays = 0;
 
   Object.entries(historyData).forEach(([dateStr, day]) => {
-    const dateObj = new Date(dateStr);
-    if (dateObj.getFullYear() === year && dateObj.getMonth() === month) {
-      totalMinFocused += day.minFocused || 0;
-      totalPomodoros += day.pomodorosCompleted || 0;
-      totalMinDrifted += day.minDrifted || 0;
-      totalDrifts += day.driftsLogged || 0;
-      if (day.pomodorosCompleted > 0 || day.minFocused > 0) daysActive++;
-      if (day.isFloorSuccess) floorSuccessDays++;
+    // Parse YYYY-MM-DD in local time
+    const parts = dateStr.split('-');
+    if (parts.length === 3) {
+      const dYear = parseInt(parts[0], 10);
+      const dMonth = parseInt(parts[1], 10) - 1;
+      if (dYear === year && dMonth === month) {
+        totalMinFocused += day.minFocused || 0;
+        totalPomodoros += day.pomodorosCompleted || 0;
+        totalMinDrifted += day.minDrifted || 0;
+        totalDrifts += day.driftsLogged || 0;
+        if (day.pomodorosCompleted > 0 || day.minFocused > 0) daysActive++;
+        if (day.isFloorSuccess) floorSuccessDays++;
+      }
     }
   });
 

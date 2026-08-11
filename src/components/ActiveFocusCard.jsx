@@ -51,11 +51,11 @@ export default function ActiveFocusCard({
 
   const ambientOptions = [
     { id: 'rain', label: '🌧️ Soft Rain' },
-    { id: 'waves', label: '🌊 Ocean Waves' },
-    { id: 'brown', label: '🪵 Deep Brown Noise' },
-    { id: 'pink', label: '🍃 Pink Noise' },
-    { id: 'white', label: '📻 White Noise' },
-    { id: 'cafe', label: '☕ Warm Cafe Hum' }
+    { id: 'heavy_rain', label: '⛈️ Heavy Rainstorm' },
+    { id: 'ocean', label: '🌊 Ocean Waves' },
+    { id: 'campfire', label: '🔥 Cozy Campfire' },
+    { id: 'cafe', label: '☕ Warm Cafe Ambience' },
+    { id: 'brown', label: '🪵 Deep Brown Noise' }
   ];
 
   // Progress ring calculations

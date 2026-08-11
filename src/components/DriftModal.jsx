@@ -24,12 +24,15 @@ export default function DriftModal({ isOpen, onClose, onLogDrift }) {
   // Manual Duration State
   const [manualMinutes, setManualMinutes] = useState(3);
 
+  const [customReason, setCustomReason] = useState('');
+
   useEffect(() => {
     if (isOpen) {
       setDriftSeconds(0);
       setIsStopwatchRunning(true);
       setTab('stopwatch');
       setSelectedReason('');
+      setCustomReason('');
       setCustomNote('');
     }
   }, [isOpen]);
@@ -54,9 +57,16 @@ export default function DriftModal({ isOpen, onClose, onLogDrift }) {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
+  const getFinalReason = () => {
+    if (selectedReason === 'CUSTOM') {
+      return customReason.trim() || 'Custom Drift';
+    }
+    return selectedReason || customNote.trim() || 'Drift break';
+  };
+
   const handleFinishStopwatch = () => {
     const finalDriftMins = Math.max(1, Math.round(driftSeconds / 60) || 1);
-    const reasonText = selectedReason || customNote.trim() || 'Drift break';
+    const reasonText = getFinalReason();
     
     onLogDrift({
       type: 'drift',
@@ -72,7 +82,7 @@ export default function DriftModal({ isOpen, onClose, onLogDrift }) {
   const handleManualSubmit = (e) => {
     e.preventDefault();
     const finalDriftMins = Math.max(1, parseInt(manualMinutes, 10) || 1);
-    const reasonText = selectedReason || customNote.trim() || 'Drift break';
+    const reasonText = getFinalReason();
 
     onLogDrift({
       type: 'drift',
@@ -344,7 +354,52 @@ export default function DriftModal({ isOpen, onClose, onLogDrift }) {
                 {preset}
               </button>
             ))}
+
+            <button
+              type="button"
+              style={{
+                backgroundColor: selectedReason === 'CUSTOM' ? '#FFF7ED' : '#FFFFFF',
+                border: selectedReason === 'CUSTOM' ? '2px solid #C2410C' : '1px dashed #CBD5E1',
+                color: selectedReason === 'CUSTOM' ? '#C2410C' : '#475569',
+                fontWeight: selectedReason === 'CUSTOM' ? '800' : '600',
+                borderRadius: '10px',
+                padding: '0.75rem 0.85rem',
+                fontSize: '0.88rem',
+                textAlign: 'center',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease'
+              }}
+              onClick={() => setSelectedReason('CUSTOM')}
+            >
+              ✏️ Custom Reason...
+            </button>
           </div>
+
+          {selectedReason === 'CUSTOM' && (
+            <div style={{ marginTop: '0.75rem' }}>
+              <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#C2410C', marginBottom: '0.25rem' }}>
+                TYPE YOUR CUSTOM DRIFT REASON
+              </label>
+              <input
+                type="text"
+                style={{
+                  width: '100%',
+                  padding: '0.75rem 1rem',
+                  fontSize: '0.92rem',
+                  border: '2px solid #FED7AA',
+                  borderRadius: '8px',
+                  backgroundColor: '#FFF7ED',
+                  color: '#1E293B',
+                  fontWeight: '600',
+                  boxSizing: 'border-box'
+                }}
+                placeholder='e.g. "YouTube rabbit hole", "Cooking snack", "Pet distraction"'
+                value={customReason}
+                onChange={(e) => setCustomReason(e.target.value)}
+                autoFocus
+              />
+            </div>
+          )}
         </div>
 
         {/* Capture Thought Input */}

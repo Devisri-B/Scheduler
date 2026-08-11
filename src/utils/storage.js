@@ -1,25 +1,6 @@
 const STORAGE_KEY = 'focus_schedule_app_data_v1';
 
-export const initialFloorItems = [
-  {
-    id: 'floor-1',
-    title: 'Read Material A, sections 1–3 only',
-    subtitle: '~2 pomodoros · bias-variance, the analogy, the decomposition. Stop at section 4.',
-    completed: false
-  },
-  {
-    id: 'floor-2',
-    title: 'Solve 2 LeetCode easies with a timer',
-    subtitle: '~1 pomodoro · Contains Duplicate, Valid Anagram. Talk out loud.',
-    completed: false
-  },
-  {
-    id: 'floor-3',
-    title: 'Say one interview answer out loud, recorded',
-    subtitle: '10 min · the Financial Forecasting validation defense, Material A section 7.',
-    completed: false
-  }
-];
+export const initialFloorItems = [];
 
 export const initialScheduleBlocks = [
   {

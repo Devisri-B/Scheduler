@@ -1,16 +1,26 @@
 import React, { useState } from 'react';
-import { Plus, RotateCcw, Trash2, Check } from 'lucide-react';
+import { Plus, RotateCcw, Trash2, Check, Play, Timer, Pencil } from 'lucide-react';
 
 export default function TodayFloorCard({
   floorItems,
   onToggleItem,
   onAddItem,
+  onUpdateItem,
   onDeleteItem,
-  onResetFloor
+  onResetFloor,
+  activeTaskId,
+  onStartTask
 }) {
   const [isAdding, setIsAdding] = useState(false);
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
+  const [estimatedMinutes, setEstimatedMinutes] = useState(25);
+
+  // Edit Task state
+  const [editingTaskId, setEditingTaskId] = useState(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editSubtitle, setEditSubtitle] = useState('');
+  const [editEstimatedMinutes, setEditEstimatedMinutes] = useState(25);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -19,13 +29,39 @@ export default function TodayFloorCard({
     onAddItem({
       id: `task-${Date.now()}`,
       title: title.trim(),
-      subtitle: subtitle.trim() || 'Floor task',
-      completed: false
+      subtitle: subtitle.trim(),
+      completed: false,
+      estimatedMinutes: parseInt(estimatedMinutes, 10) || 25,
+      elapsedSeconds: 0
     });
 
     setTitle('');
     setSubtitle('');
+    setEstimatedMinutes(25);
     setIsAdding(false);
+  };
+
+  const handleStartEdit = (item) => {
+    setEditingTaskId(item.id);
+    setEditTitle(item.title || '');
+    setEditSubtitle(item.subtitle || '');
+    setEditEstimatedMinutes(item.estimatedMinutes || 25);
+  };
+
+  const handleSaveEdit = (e, item) => {
+    e.preventDefault();
+    if (!editTitle.trim()) return;
+
+    if (onUpdateItem) {
+      onUpdateItem({
+        ...item,
+        title: editTitle.trim(),
+        subtitle: editSubtitle.trim(),
+        estimatedMinutes: parseInt(editEstimatedMinutes, 10) || 25
+      });
+    }
+
+    setEditingTaskId(null);
   };
 
   return (
@@ -68,14 +104,30 @@ export default function TodayFloorCard({
           </div>
 
           <div className="form-input-group">
-            <label className="form-label">TASK DETAILS / SUBTEXT</label>
+            <label className="form-label">TASK DETAILS / SUBTEXT (Optional)</label>
             <input
               type="text"
               className="input-field input-full-width"
-              placeholder="e.g. ~2 pomodoros · bias-variance decomposition"
+              placeholder="e.g. Focus on bias-variance decomposition"
               value={subtitle}
               onChange={(e) => setSubtitle(e.target.value)}
             />
+          </div>
+          
+          <div className="form-input-group">
+            <label className="form-label">ESTIMATED MINUTES (TOTAL TIME)</label>
+            <input
+              type="number"
+              className="input-field input-full-width"
+              placeholder="e.g. 50"
+              value={estimatedMinutes}
+              onChange={(e) => setEstimatedMinutes(e.target.value)}
+              min="1"
+              required
+            />
+            <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: '0.25rem' }}>
+              {estimatedMinutes ? `That's roughly ${Math.ceil(estimatedMinutes / 25)} Pomodoro(s) + breaks.` : ''}
+            </div>
           </div>
 
           <div className="form-actions-right">
@@ -86,6 +138,7 @@ export default function TodayFloorCard({
                 setIsAdding(false);
                 setTitle('');
                 setSubtitle('');
+                setEstimatedMinutes(25);
               }}
             >
               Cancel
@@ -98,34 +151,149 @@ export default function TodayFloorCard({
       )}
 
       <div className="floor-list">
-        {floorItems.map((item) => (
-          <div
-            key={item.id}
-            className={`floor-item ${item.completed ? 'completed' : ''}`}
-            onClick={() => onToggleItem(item.id)}
-          >
-            <div className={`custom-checkbox ${item.completed ? 'checked' : ''}`}>
-              {item.completed && <Check size={14} strokeWidth={3} />}
-            </div>
-
-            <div className="floor-item-content">
-              <div className="floor-item-title">{item.title}</div>
-              {item.subtitle && <div className="floor-item-subtitle">{item.subtitle}</div>}
-            </div>
-
+        {floorItems.length === 0 && !isAdding && (
+          <div style={{
+            textAlign: 'center',
+            padding: '2.25rem 1rem',
+            border: '2px dashed #E2E8F0',
+            borderRadius: '14px',
+            margin: '0.5rem 0',
+            backgroundColor: '#F8FAFC'
+          }}>
+            <div style={{ fontSize: '2rem', marginBottom: '0.4rem' }}>🎯</div>
+            <div style={{ fontWeight: '800', color: '#1E293B', fontSize: '1rem' }}>No Tasks Set For Today</div>
+            <p style={{ fontSize: '0.85rem', color: '#64748B', marginTop: '0.25rem', marginBottom: '1.1rem' }}>
+              Add your custom study tasks for today along with your guessed completion time!
+            </p>
             <button
               type="button"
-              className="btn-delete"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDeleteItem(item.id);
-              }}
-              title="Delete task"
+              className="btn btn-primary-sm"
+              onClick={() => setIsAdding(true)}
+              style={{ margin: '0 auto' }}
             >
-              <Trash2 size={16} />
+              <Plus size={16} /> Add Today's First Task
             </button>
           </div>
-        ))}
+        )}
+
+        {floorItems.map((item) => {
+          const isTaskActive = activeTaskId === item.id;
+          const minsElapsed = Math.floor((item.elapsedSeconds || 0) / 60);
+          const estMins = item.estimatedMinutes || 25;
+          const isOvertime = minsElapsed >= estMins;
+          const isEditingThis = editingTaskId === item.id;
+          
+          if (isEditingThis) {
+            return (
+              <form key={item.id} onSubmit={(e) => handleSaveEdit(e, item)} className="floor-add-form" style={{ marginTop: '0.5rem', marginBottom: '0.5rem' }}>
+                <div className="form-input-group">
+                  <label className="form-label">EDIT TASK TITLE</label>
+                  <input
+                    type="text"
+                    className="input-field input-full-width"
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    required
+                    autoFocus
+                  />
+                </div>
+                <div className="form-input-group">
+                  <label className="form-label">SUBTEXT (Optional)</label>
+                  <input
+                    type="text"
+                    className="input-field input-full-width"
+                    value={editSubtitle}
+                    onChange={(e) => setEditSubtitle(e.target.value)}
+                  />
+                </div>
+                <div className="form-input-group">
+                  <label className="form-label">ESTIMATED MINUTES</label>
+                  <input
+                    type="number"
+                    className="input-field input-full-width"
+                    value={editEstimatedMinutes}
+                    onChange={(e) => setEditEstimatedMinutes(e.target.value)}
+                    min="1"
+                    required
+                  />
+                </div>
+                <div className="form-actions-right">
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditingTaskId(null)}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn btn-primary-sm">
+                    <Check size={16} /> Save Changes
+                  </button>
+                </div>
+              </form>
+            );
+          }
+
+          return (
+            <div
+              key={item.id}
+              className={`floor-item ${item.completed ? 'completed' : ''}`}
+              onClick={() => onToggleItem(item.id)}
+              style={isTaskActive ? { border: '1px solid #15803D', backgroundColor: '#F0FDF4' } : {}}
+            >
+              <div className={`custom-checkbox ${item.completed ? 'checked' : ''}`}>
+                {item.completed && <Check size={14} strokeWidth={3} />}
+              </div>
+
+              <div className="floor-item-content">
+                <div className="floor-item-title">{item.title}</div>
+                {item.subtitle && <div className="floor-item-subtitle">{item.subtitle}</div>}
+                <div style={{ fontSize: '0.78rem', color: isOvertime ? '#DC2626' : (isTaskActive ? '#15803D' : '#64748B'), marginTop: '4px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <Timer size={12} /> {minsElapsed}m / {estMins}m {isOvertime && '(Overtime)'}
+                </div>
+              </div>
+
+              {!item.completed && (
+                <button
+                  type="button"
+                  style={{
+                    background: 'none', border: 'none', cursor: 'pointer', padding: '0.5rem',
+                    color: isTaskActive ? '#15803D' : '#94A3B8',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    borderRadius: '50%', backgroundColor: isTaskActive ? '#DCFCE7' : 'transparent'
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (onStartTask) onStartTask(item.id);
+                  }}
+                  title={isTaskActive ? "Currently Tracking" : "Start Tracking Task"}
+                >
+                  {isTaskActive ? <Timer size={20} /> : <Play size={20} />}
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="btn-delete"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleStartEdit(item);
+                }}
+                title="Edit task"
+                style={{ color: '#64748B' }}
+              >
+                <Pencil size={15} />
+              </button>
+
+              <button
+                type="button"
+                className="btn-delete"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDeleteItem(item.id);
+                }}
+                title="Delete task"
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

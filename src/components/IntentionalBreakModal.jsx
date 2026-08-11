@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Coffee, Wind, Eye, Droplet, Check, Play } from 'lucide-react';
+import { Coffee, Wind, Eye, Droplet, Check, Play, Timer } from 'lucide-react';
 import { playClickSound } from '../utils/audio';
 
 export default function IntentionalBreakModal({ isOpen, onClose, onStartNextPomodoro }) {
@@ -51,9 +51,43 @@ export default function IntentionalBreakModal({ isOpen, onClose, onStartNextPomo
           </div>
         </div>
 
-        <div className="break-timer-display">
-          <span className="break-digits">{formatTime(breakTimeLeft)}</span>
-          <span className="break-label">REMAINING REST TIME</span>
+        <div style={{
+          backgroundColor: '#F0FDF4',
+          border: '2px solid #BBF7D0',
+          borderRadius: '16px',
+          padding: '1.25rem 1.5rem',
+          margin: '1.25rem 0',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          boxShadow: '0 4px 12px rgba(22, 101, 52, 0.08)'
+        }}>
+          <div style={{
+            fontSize: '0.78rem',
+            fontWeight: '800',
+            letterSpacing: '0.1em',
+            textTransform: 'uppercase',
+            color: '#166534',
+            marginBottom: '0.4rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px'
+          }}>
+            <Timer size={15} /> REMAINING REST TIME
+          </div>
+
+          <div style={{
+            fontFamily: "'Outfit', monospace",
+            fontSize: '3.5rem',
+            fontWeight: '900',
+            letterSpacing: '0.04em',
+            color: '#15803D',
+            lineHeight: 1,
+            textShadow: '0 2px 4px rgba(0,0,0,0.05)'
+          }}>
+            {formatTime(breakTimeLeft)}
+          </div>
         </div>
 
         <div className="break-activities-grid">

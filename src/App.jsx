@@ -12,14 +12,18 @@ import IntentionalBreakModal from './components/IntentionalBreakModal';
 import ThoughtVaultModal from './components/ThoughtVaultModal';
 import HydrationAlertModal from './components/HydrationAlertModal';
 import OvertimeModal from './components/OvertimeModal';
+import TaskOvertimeModal from './components/TaskOvertimeModal';
 import SchedulePlannerModal from './components/SchedulePlannerModal';
-
 import DailyLogsArchive from './components/DailyLogsArchive';
 import MonthlyAnalytics from './components/MonthlyAnalytics';
+import AuthModal from './components/AuthModal';
 
 import { initialFloorItems, initialScheduleBlocks, loadAppData, saveAppData } from './utils/storage';
-import { loadHistoryData, saveDayHistory, calculateStreak } from './utils/historyStorage';
+import { loadHistoryData, saveDayHistory, calculateStreak, getLocalDateString } from './utils/historyStorage';
+import { getActiveUser, setActiveUser, loadScopedUserData, saveScopedUserData } from './utils/userAuthStorage';
 import { playTimerCompleteSound, playDriftSound, startAmbientSound, stopAmbientSound } from './utils/audio';
+import { playTaskCompleteSound, playLevelUpSound, playTaskOvertimeSound, playPomodoroCompleteSound, playBreakCompleteSound } from './utils/soundEngine';
+import confetti from 'canvas-confetti';
 
 const BREAK_TIME = 5 * 60; // 5 minutes break
 const HYDRATION_INTERVAL_SECS = 45 * 60; // 45 minutes
@@ -67,6 +71,30 @@ export default function App() {
   const [minDrifted, setMinDrifted] = useState(savedData?.minDrifted ?? 0);
   const [driftsLogged, setDriftsLogged] = useState(savedData?.driftsLogged ?? 0);
   
+  // User Authentication State
+  const [activeUser, setActiveUserState] = useState(() => getActiveUser());
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+
+  const handleUserChanged = (newUser) => {
+    setActiveUser(newUser);
+    setActiveUserState(newUser);
+
+    const userData = loadScopedUserData(newUser);
+    if (userData) {
+      if (userData.scheduleBlocks) setScheduleBlocks(userData.scheduleBlocks);
+      if (userData.floorItems) setFloorItems(userData.floorItems);
+      if (userData.currentTaskIntent) setCurrentTaskIntent(userData.currentTaskIntent);
+      if (userData.selectedFocusDuration) setSelectedFocusDuration(userData.selectedFocusDuration);
+      if (userData.minFocused !== undefined) setMinFocused(userData.minFocused);
+      if (userData.pomodorosCompleted !== undefined) setPomodorosCompleted(userData.pomodorosCompleted);
+      if (userData.minDrifted !== undefined) setMinDrifted(userData.minDrifted);
+      if (userData.driftsLogged !== undefined) setDriftsLogged(userData.driftsLogged);
+      if (userData.waterGlasses !== undefined) setWaterGlasses(userData.waterGlasses);
+      if (userData.thoughtsVault) setThoughtsVault(userData.thoughtsVault);
+      if (userData.logs) setLogs(userData.logs);
+    }
+  };
+
   // Today's Logs
   const [logs, setLogs] = useState(savedData?.logs || []);
 
@@ -76,6 +104,9 @@ export default function App() {
   const [isThoughtVaultOpen, setIsThoughtVaultOpen] = useState(false);
   const [isHydrationAlertOpen, setIsHydrationAlertOpen] = useState(false);
   const [isOvertimeOpen, setIsOvertimeOpen] = useState(false);
+  const [isTaskOvertimeModalOpen, setIsTaskOvertimeModalOpen] = useState(false);
+  const [overtimeTask, setOvertimeTask] = useState(null);
+  const [activeTaskId, setActiveTaskId] = useState(null);
   const [isPlannerOpen, setIsPlannerOpen] = useState(false);
 
   // Calculate Streaks
@@ -102,12 +133,29 @@ export default function App() {
     return () => clearInterval(interval);
   }, [scheduleBlocks, activeBlock, isRunning]);
 
-  // Hydration Alert Interval Effect
+  // Request Native Desktop Notification Permission
+  useEffect(() => {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+  }, []);
+
+  // Hydration Alert Interval Effect with Native Desktop Notifications
   useEffect(() => {
     const timer = setInterval(() => {
       setHydrationCountdown((prev) => {
         if (prev <= 1) {
           setIsHydrationAlertOpen(true);
+          if ('Notification' in window && Notification.permission === 'granted') {
+            try {
+              new Notification('💧 Time to Drink Water!', {
+                body: 'It has been 45 minutes. Log a glass of water to keep your mind sharp and focused!',
+                tag: 'hydration-alert'
+              });
+            } catch (e) {
+              console.log('Desktop notification failed', e);
+            }
+          }
           return HYDRATION_INTERVAL_SECS;
         }
         return prev - 1;
@@ -122,10 +170,37 @@ export default function App() {
     if (isRunning && timeLeft > 0) {
       interval = setInterval(() => {
         setTimeLeft((prev) => prev - 1);
+        
+        // Track task timer if active
+        if (timerMode === 'focus' && activeTaskId) {
+          setFloorItems(prev => {
+            let triggeredOvertime = false;
+            let targetTask = null;
+            const nextItems = prev.map(item => {
+              if (item.id === activeTaskId) {
+                const newElapsed = (item.elapsedSeconds || 0) + 1;
+                if (item.estimatedMinutes && newElapsed === item.estimatedMinutes * 60) {
+                  triggeredOvertime = true;
+                  targetTask = { ...item, elapsedSeconds: newElapsed };
+                }
+                return { ...item, elapsedSeconds: newElapsed };
+              }
+              return item;
+            });
+            
+            if (triggeredOvertime && targetTask) {
+              setOvertimeTask(targetTask);
+              setIsTaskOvertimeModalOpen(true);
+              setIsRunning(false);
+              playTaskOvertimeSound();
+            }
+            return nextItems;
+          });
+        }
       }, 1000);
     } else if (isRunning && timeLeft === 0) {
-      playTimerCompleteSound();
       if (timerMode === 'focus') {
+        playPomodoroCompleteSound();
         const addedMins = Math.round(selectedFocusDuration / 60);
         setMinFocused((prev) => prev + addedMins);
         setPomodorosCompleted((prev) => prev + 1);
@@ -141,6 +216,7 @@ export default function App() {
         setTimeLeft(BREAK_TIME);
         setIsIntentionalBreakOpen(true);
       } else {
+        playBreakCompleteSound();
         setTimerMode('focus');
         setTimeLeft(selectedFocusDuration);
       }
@@ -150,11 +226,11 @@ export default function App() {
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isRunning, timeLeft, timerMode, selectedFocusDuration, currentTaskIntent, activeBlock]);
+  }, [isRunning, timeLeft, timerMode, selectedFocusDuration, currentTaskIntent, activeBlock, activeTaskId]);
 
   // Persist App Data
   useEffect(() => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateString();
     
     saveAppData({
       scheduleBlocks,
@@ -164,6 +240,21 @@ export default function App() {
       selectedFocusDuration,
       timeLeft,
       timerMode,
+      minFocused,
+      pomodorosCompleted,
+      minDrifted,
+      driftsLogged,
+      waterGlasses,
+      thoughtsVault,
+      logs
+    });
+
+    saveScopedUserData(activeUser, {
+      scheduleBlocks,
+      activeBlockId: activeBlock.id,
+      currentTaskIntent,
+      floorItems,
+      selectedFocusDuration,
       minFocused,
       pomodorosCompleted,
       minDrifted,
@@ -244,6 +335,40 @@ export default function App() {
   };
 
   // Actions
+  const handleStartTask = (id) => {
+    if (activeTaskId === id && isRunning) {
+      setIsRunning(false);
+    } else {
+      setActiveTaskId(id);
+      setTimerMode('focus');
+      setIsRunning(true);
+      const task = floorItems.find(i => i.id === id);
+      if (task && task.title !== currentTaskIntent) {
+        setCurrentTaskIntent(task.title);
+      }
+    }
+  };
+
+  const handleTaskAddMoreTime = (addMins) => {
+    setFloorItems(prev => prev.map(item => {
+      if (item.id === overtimeTask?.id) {
+        return { ...item, estimatedMinutes: (item.estimatedMinutes || 0) + addMins };
+      }
+      return item;
+    }));
+    setIsTaskOvertimeModalOpen(false);
+    setOvertimeTask(null);
+    setIsRunning(true);
+  };
+
+  const handleTaskMarkComplete = () => {
+    if (overtimeTask) {
+      handleToggleFloorItem(overtimeTask.id);
+    }
+    setIsTaskOvertimeModalOpen(false);
+    setOvertimeTask(null);
+  };
+
   const handleStartPause = () => {
     setIsRunning(!isRunning);
   };
@@ -255,37 +380,77 @@ export default function App() {
   };
 
   const handleToggleFloorItem = (id) => {
+    const targetItem = floorItems.find((item) => item.id === id);
+    if (!targetItem) return;
+
+    const nextState = !targetItem.completed;
+
     setFloorItems((prev) =>
-      prev.map((item) => {
-        if (item.id === id) {
-          const nextState = !item.completed;
-          if (nextState) {
-            setLogs((l) => [
-              {
-                type: 'task',
-                reason: `Completed Floor task: ${item.title}`,
-                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-              },
-              ...l
-            ]);
-          }
-          return { ...item, completed: nextState };
-        }
-        return item;
-      })
+      prev.map((item) => (item.id === id ? { ...item, completed: nextState } : item))
     );
+
+    if (nextState) {
+      const minsElapsed = Math.floor((targetItem.elapsedSeconds || 0) / 60);
+      const estMins = targetItem.estimatedMinutes || 25;
+      
+      setLogs((prev) => [
+        {
+          type: 'task',
+          reason: `Completed Floor task: ${targetItem.title} (Took ${minsElapsed}m / Est. ${estMins}m)`,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        },
+        ...prev
+      ]);
+
+      if (activeTaskId === id) {
+        setActiveTaskId(null);
+        setIsRunning(false);
+      }
+
+      playTaskCompleteSound();
+      confetti({
+        particleCount: 60,
+        spread: 50,
+        origin: { y: 0.8 }
+      });
+
+      // Check if all floor items are now completed
+      const allWillBeCompleted = floorItems.every(item => item.id === id ? true : item.completed);
+      if (allWillBeCompleted) {
+        setTimeout(() => {
+          playLevelUpSound();
+          confetti({
+            particleCount: 200,
+            spread: 120,
+            origin: { y: 0.5 }
+          });
+        }, 300); // slight delay for dramatic effect
+      }
+    }
   };
 
   const handleAddFloorItem = (newItem) => {
     setFloorItems((prev) => [...prev, newItem]);
   };
 
+  const handleUpdateFloorItem = (updatedItem) => {
+    setFloorItems((prev) =>
+      prev.map((item) => (item.id === updatedItem.id ? { ...item, ...updatedItem } : item))
+    );
+  };
+
   const handleDeleteFloorItem = (id) => {
     setFloorItems((prev) => prev.filter((item) => item.id !== id));
+    if (activeTaskId === id) {
+      setActiveTaskId(null);
+      setIsRunning(false);
+    }
   };
 
   const handleResetFloor = () => {
     setFloorItems(initialFloorItems);
+    setActiveTaskId(null);
+    setIsRunning(false);
   };
 
   const handleLogDrift = (driftObj) => {
@@ -295,13 +460,12 @@ export default function App() {
     setMinDrifted((prev) => prev + addedDriftMins);
     setLogs((prev) => [driftObj, ...prev]);
 
-    const vaultText = driftObj.note ? driftObj.note : driftObj.reason;
-    if (vaultText) {
+    if (driftObj.note && driftObj.note.trim() !== '') {
       setThoughtsVault((prev) => [
         {
-          text: vaultText,
+          text: driftObj.note.trim(),
           reason: driftObj.reason,
-          note: driftObj.note,
+          note: driftObj.note.trim(),
           timestamp: driftObj.timestamp || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         },
         ...prev
@@ -329,6 +493,15 @@ export default function App() {
     setActiveBlock(block);
   };
 
+  // Gamification: Virtual Tree Growth
+  let treeEmoji = '🌰';
+  let treeStageText = 'Seed planted...';
+  if (pomodorosCompleted >= 1) { treeEmoji = '🌱'; treeStageText = 'Sprouting!'; }
+  if (pomodorosCompleted >= 2) { treeEmoji = '🌿'; treeStageText = 'Growing steadily'; }
+  if (pomodorosCompleted >= 3) { treeEmoji = '🪴'; treeStageText = 'Flourishing!'; }
+  if (pomodorosCompleted >= 4) { treeEmoji = '🌳'; treeStageText = 'Mighty Focus Tree!'; }
+  if (driftsLogged > 0) { treeEmoji = '🥀'; treeStageText = 'Wilted by distraction...'; }
+
   return (
     <div className={`app-container ${isZenMode ? 'zen-mode-active' : ''}`}>
       <main className="app-content">
@@ -338,46 +511,86 @@ export default function App() {
             activeTab={activeTab}
             onSelectTab={(tab) => setActiveTab(tab)}
             streakCount={streakInfo.currentStreak}
+            activeUser={activeUser}
+            onOpenAuthModal={() => setIsAuthModalOpen(true)}
           />
         )}
 
         {/* TAB 1: FOCUS TODAY */}
         {activeTab === 'focus' && (
-          <>
-            <ActiveFocusCard
-              activeBlock={activeBlock}
-              currentTaskIntent={currentTaskIntent}
-              setCurrentTaskIntent={setCurrentTaskIntent}
-              timeLeft={timeLeft}
-              isRunning={isRunning}
-              timerMode={timerMode}
-              timerStatus={timerStatus}
-              onStartPause={handleStartPause}
-              onSkipBreak={handleSkipBreak}
-              onOpenDriftModal={() => setIsDriftModalOpen(true)}
-              selectedFocusDuration={selectedFocusDuration}
-              onChangeFocusDuration={(d) => {
-                setSelectedFocusDuration(d);
-                if (!isRunning && timerMode === 'focus') setTimeLeft(d);
+          <div className="app-dashboard-grid">
+            {/* Left Main Column */}
+            <div className="app-main-column">
+              <ActiveFocusCard
+                activeBlock={activeBlock}
+                currentTaskIntent={currentTaskIntent}
+                setCurrentTaskIntent={setCurrentTaskIntent}
+                timeLeft={timeLeft}
+                isRunning={isRunning}
+                timerMode={timerMode}
+                timerStatus={timerStatus}
+                onStartPause={handleStartPause}
+                onSkipBreak={handleSkipBreak}
+                onOpenDriftModal={() => {
+                setIsRunning(false);
+                setIsDriftModalOpen(true);
               }}
-              isAmbientPlaying={isAmbientPlaying}
-              onToggleAmbient={handleToggleAmbient}
-              ambientType={ambientType}
-              onChangeAmbientType={handleChangeAmbientType}
-              onToggleZenMode={() => setIsZenMode(!isZenMode)}
-              onOpenVault={() => setIsThoughtVaultOpen(true)}
-              vaultCount={thoughtsVault.length}
-            />
+                selectedFocusDuration={selectedFocusDuration}
+                onChangeFocusDuration={(d) => {
+                  setSelectedFocusDuration(d);
+                  if (!isRunning && timerMode === 'focus') setTimeLeft(d);
+                }}
+                isAmbientPlaying={isAmbientPlaying}
+                onToggleAmbient={handleToggleAmbient}
+                ambientType={ambientType}
+                onChangeAmbientType={handleChangeAmbientType}
+                onToggleZenMode={() => setIsZenMode(!isZenMode)}
+                onOpenVault={() => setIsThoughtVaultOpen(true)}
+                vaultCount={thoughtsVault.length}
+              />
 
+              {!isZenMode && (
+                <>
+                  <TodayFloorCard
+                    floorItems={floorItems}
+                    onToggleItem={handleToggleFloorItem}
+                    onAddItem={handleAddFloorItem}
+                    onUpdateItem={handleUpdateFloorItem}
+                    onDeleteItem={handleDeleteFloorItem}
+                    onResetFloor={handleResetFloor}
+                    activeTaskId={activeTaskId}
+                    onStartTask={handleStartTask}
+                  />
+
+                  <TodayLogCard
+                    logs={logs}
+                    onClearToday={handleClearToday}
+                  />
+                </>
+              )}
+            </div>
+
+            {/* Right Side Panel for Secondary / Supporting Widgets */}
             {!isZenMode && (
-              <>
-                <TodayFloorCard
-                  floorItems={floorItems}
-                  onToggleItem={handleToggleFloorItem}
-                  onAddItem={handleAddFloorItem}
-                  onDeleteItem={handleDeleteFloorItem}
-                  onResetFloor={handleResetFloor}
-                />
+              <div className="app-side-column">
+                {/* Gamification: Virtual Tree */}
+                <div style={{
+                  backgroundColor: '#F0FDF4',
+                  border: '1px solid #BBF7D0',
+                  borderRadius: '14px',
+                  padding: '1rem 1.1rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.85rem'
+                }}>
+                  <div style={{ fontSize: '2.5rem', lineHeight: 1 }}>{treeEmoji}</div>
+                  <div>
+                    <h4 style={{ margin: '0 0 0.2rem 0', color: '#166534', fontSize: '0.95rem', fontWeight: '800' }}>Today's Focus Forest</h4>
+                    <p style={{ margin: 0, color: '#15803D', fontSize: '0.82rem', fontWeight: '600' }}>
+                      {treeStageText} <span style={{ opacity: 0.75, fontSize: '0.75rem' }}>(Level {pomodorosCompleted})</span>
+                    </p>
+                  </div>
+                </div>
 
                 <HydrationWidget
                   waterGlasses={waterGlasses}
@@ -392,20 +605,15 @@ export default function App() {
                   driftsLogged={driftsLogged}
                 />
 
-                <TodayLogCard
-                  logs={logs}
-                  onClearToday={handleClearToday}
-                />
-
                 <ScheduleCard
                   scheduleBlocks={scheduleBlocks}
                   activeBlockId={activeBlock.id}
                   onSelectBlock={handleSelectBlock}
                   onOpenPlanner={() => setIsPlannerOpen(true)}
                 />
-              </>
+              </div>
             )}
-          </>
+          </div>
         )}
 
         {/* TAB 2: DAILY LOGS ARCHIVE */}
@@ -477,11 +685,26 @@ export default function App() {
         onOpenPlanner={() => setIsPlannerOpen(true)}
       />
 
+      <TaskOvertimeModal
+        isOpen={isTaskOvertimeModalOpen}
+        onClose={() => setIsTaskOvertimeModalOpen(false)}
+        task={overtimeTask}
+        onAddMoreTime={handleTaskAddMoreTime}
+        onMarkComplete={handleTaskMarkComplete}
+      />
+
       <SchedulePlannerModal
         isOpen={isPlannerOpen}
         onClose={() => setIsPlannerOpen(false)}
         scheduleBlocks={scheduleBlocks}
         onSaveSchedule={(newBlocks) => setScheduleBlocks(newBlocks)}
+      />
+
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        activeUser={activeUser}
+        onUserChanged={handleUserChanged}
       />
     </div>
   );

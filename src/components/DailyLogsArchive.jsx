@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { Calendar as CalendarIcon, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
 
+import { getLocalDateString, calculateStreak } from '../utils/historyStorage';
+
 export default function DailyLogsArchive({ historyData }) {
   const dates = Object.keys(historyData || {}).sort().reverse();
-  const [selectedDate, setSelectedDate] = useState(dates[0] || new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(dates[0] || getLocalDateString());
+  const streakInfo = calculateStreak(historyData || {});
 
   const selectedDay = (historyData && historyData[selectedDate]) || {
     date: selectedDate,
@@ -17,10 +20,134 @@ export default function DailyLogsArchive({ historyData }) {
     logs: []
   };
 
+  // Generate 14-day Focus Hour Streak breakdown
+  const streakDays = [];
+  const todayDate = new Date();
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(todayDate);
+    d.setDate(d.getDate() - i);
+    const dateStr = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const dayObj = (historyData && historyData[dateStr]) || {};
+    const minF = dayObj.minFocused || 0;
+    const hoursF = (minF / 60).toFixed(1);
+    
+    const monthShort = d.toLocaleDateString('en-US', { month: 'short' });
+    const dayNum = d.getDate();
+    const shortLabel = `${monthShort} ${dayNum}`;
+
+    streakDays.push({
+      dateStr,
+      shortLabel,
+      minF,
+      hoursF,
+      isToday: dateStr === getLocalDateString()
+    });
+  }
+
   return (
     <div className="card" style={{ padding: '1.75rem' }}>
-      <div className="card-header-row" style={{ marginBottom: '1rem' }}>
+      <div className="card-header-row" style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <h2 className="card-title">DAILY LOGS ARCHIVE</h2>
+        
+        {/* Gamification Badge: Streak */}
+        <div style={{
+          backgroundColor: '#FFF7ED',
+          border: '1px solid #FED7AA',
+          color: '#C2410C',
+          padding: '0.4rem 0.85rem',
+          borderRadius: '999px',
+          fontWeight: '800',
+          fontSize: '0.9rem',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.4rem'
+        }}>
+          🔥 {streakInfo.currentStreak} Day Focus Streak
+        </div>
+      </div>
+
+      {/* Daily Focus Hours & Streak Tracker (Last 14 Days) */}
+      <div style={{
+        backgroundColor: '#F8FAFC',
+        border: '1px solid #E2E8F0',
+        borderRadius: '14px',
+        padding: '1.25rem',
+        marginBottom: '1.75rem'
+      }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div>
+            <h4 style={{ fontSize: '0.85rem', fontWeight: '800', color: '#1E293B', margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              DAILY FOCUS HOURS & STREAK (LAST 14 DAYS)
+            </h4>
+            <p style={{ fontSize: '0.78rem', color: '#64748B', margin: '0.25rem 0 0 0' }}>
+              Daily hours breakdown. Complete at least 25m/1 Pomodoro to maintain your daily streak!
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.78rem', fontWeight: '800', color: '#15803D', backgroundColor: '#DCFCE7', padding: '0.3rem 0.65rem', borderRadius: '6px' }}>
+              🔥 {streakInfo.currentStreak} Active Streak
+            </span>
+            <span style={{ fontSize: '0.78rem', fontWeight: '800', color: '#475569', backgroundColor: '#E2E8F0', padding: '0.3rem 0.65rem', borderRadius: '6px' }}>
+              ⚡ {streakInfo.maxStreak} Max Record
+            </span>
+          </div>
+        </div>
+
+        {/* 14-Day Visual Hour Bars */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(14, 1fr)',
+          gap: '0.35rem',
+          alignItems: 'flex-end',
+          height: '110px',
+          paddingTop: '1.25rem',
+          borderBottom: '1px solid #CBD5E1'
+        }}>
+          {streakDays.map((d) => {
+            const hNum = parseFloat(d.hoursF);
+            // Height scaled up to 4 hours max (100%)
+            const barHeightPct = Math.min(100, Math.max(8, (hNum / 4) * 100));
+            const isFocusActive = hNum > 0;
+
+            return (
+              <div key={d.dateStr} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
+                <div style={{ fontSize: '0.65rem', fontWeight: '800', color: isFocusActive ? '#15803D' : '#94A3B8', marginBottom: '4px' }}>
+                  {hNum > 0 ? `${d.hoursF}h` : '0'}
+                </div>
+                <div
+                  title={`${d.dateStr}: ${d.hoursF} focus hours (${d.minF} mins)`}
+                  style={{
+                    width: '100%',
+                    maxWidth: '26px',
+                    height: `${barHeightPct}%`,
+                    backgroundColor: d.isToday 
+                      ? '#15803D' 
+                      : (hNum >= 2 ? '#22C55E' : (hNum > 0 ? '#86EFAC' : '#E2E8F0')),
+                    borderRadius: '5px 5px 0 0',
+                    border: d.isToday ? '2px solid #0F172A' : 'none',
+                    boxSizing: 'border-box',
+                    transition: 'height 0.3s ease'
+                  }}
+                />
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Date Labels below bars */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(14, 1fr)',
+          gap: '0.35rem',
+          marginTop: '0.45rem',
+          textAlign: 'center'
+        }}>
+          {streakDays.map((d) => (
+            <div key={d.dateStr} style={{ fontSize: '0.62rem', fontWeight: d.isToday ? '800' : '600', color: d.isToday ? '#0F172A' : '#64748B' }}>
+              {d.shortLabel.split(' ')[1]}
+            </div>
+          ))}
+        </div>
       </div>
 
       {dates.length === 0 ? (
@@ -185,6 +312,69 @@ export default function DailyLogsArchive({ historyData }) {
               </div>
             </div>
           </div>
+
+          {/* Drift Category Breakdown Analysis for Selected Day */}
+          {(() => {
+            const dayLogs = selectedDay.logs || [];
+            const driftMap = {};
+            let totalDriftMins = 0;
+
+            dayLogs.forEach((item) => {
+              if (item.type === 'drift') {
+                const reason = item.reason || 'Uncategorized';
+                const mins = item.driftMinutes || 1;
+                driftMap[reason] = (driftMap[reason] || 0) + mins;
+                totalDriftMins += mins;
+              }
+            });
+
+            const sortedDrifts = Object.entries(driftMap).sort((a, b) => b[1] - a[1]);
+            const topDrift = sortedDrifts.length > 0 ? sortedDrifts[0] : null;
+
+            if (sortedDrifts.length === 0) return null;
+
+            return (
+              <div style={{
+                backgroundColor: '#FFF7ED',
+                border: '1px solid #FED7AA',
+                borderRadius: '14px',
+                padding: '1.25rem'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <div>
+                    <h4 style={{ fontSize: '0.82rem', fontWeight: '800', color: '#C2410C', margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      🚨 DRIFT & DISTRACTION ANALYSIS ({totalDriftMins}m TOTAL)
+                    </h4>
+                    <p style={{ fontSize: '0.78rem', color: '#9A3412', margin: '0.2rem 0 0 0' }}>
+                      Breakdown of what pulled you away and how much time each distraction took.
+                    </p>
+                  </div>
+                  {topDrift && (
+                    <span style={{ fontSize: '0.8rem', fontWeight: '800', color: '#9A3412', backgroundColor: '#FFEDD5', padding: '0.35rem 0.75rem', borderRadius: '8px' }}>
+                      🏆 #1 Distraction: <strong>{topDrift[0]}</strong> ({topDrift[1]}m)
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  {sortedDrifts.map(([reason, mins]) => {
+                    const pct = Math.round((mins / totalDriftMins) * 100);
+                    return (
+                      <div key={reason}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', fontWeight: '700', color: '#431407', marginBottom: '0.25rem' }}>
+                          <span>{reason}</span>
+                          <span>{mins} mins ({pct}%)</span>
+                        </div>
+                        <div style={{ width: '100%', height: '8px', backgroundColor: '#FFEDD5', borderRadius: '999px', overflow: 'hidden' }}>
+                          <div style={{ width: `${pct}%`, height: '100%', backgroundColor: '#EA580C', borderRadius: '999px', transition: 'width 0.3s ease' }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Honest Event Timeline Cards */}
           <div>

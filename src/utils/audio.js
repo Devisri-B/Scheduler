@@ -78,6 +78,8 @@ export function playClickSound() {
   // Disabled per user request
 }
 
+let ambientFilter = null;
+
 export function stopAmbientSound() {
   if (ambientSource) {
     try {
@@ -93,45 +95,59 @@ export function stopAmbientSound() {
     } catch (e) {}
     ambientLfo = null;
   }
+  if (ambientFilter) {
+    try {
+      ambientFilter.disconnect();
+    } catch (e) {}
+    ambientFilter = null;
+  }
 }
 
-// Advanced Ambient White Noise Generators Engine
+// Organic Ambient Soundscape Generator Engine (No Static / Harsh Noise)
 export function startAmbientSound(type = 'rain') {
   try {
     stopAmbientSound();
     const ctx = getAudioContext();
     if (!ctx) return;
 
-    const bufferSize = 2 * ctx.sampleRate;
+    const bufferSize = 3 * ctx.sampleRate;
     const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const output = noiseBuffer.getChannelData(0);
 
-    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
     let lastOut = 0.0;
+    let b0=0, b1=0;
 
     for (let i = 0; i < bufferSize; i++) {
       const white = Math.random() * 2 - 1;
 
-      if (type === 'white') {
-        output[i] = white * 0.1;
-      } else if (type === 'pink') {
-        // Paul Kellet's filter method for Pink Noise
-        b0 = 0.99886 * b0 + white * 0.0555179;
-        b1 = 0.99332 * b1 + white * 0.0750759;
-        b2 = 0.96900 * b2 + white * 0.1538520;
-        b3 = 0.86650 * b3 + white * 0.3104856;
-        b4 = 0.55000 * b4 + white * 0.5329522;
-        b5 = -0.7616 * b5 - white * 0.0168980;
-        output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.03;
-        b6 = white * 0.115926;
-      } else if (type === 'brown' || type === 'rain' || type === 'waves') {
-        // Brown Noise filter
+      if (type === 'rain' || type === 'heavy_rain') {
+        // Deep organic rain acoustic with soft drop pitter-patter
         output[i] = (lastOut + 0.02 * white) / 1.02;
         lastOut = output[i];
-        output[i] *= 2.5;
+        
+        // Add random soft rain pitter-patter drop impulses
+        if (Math.random() < 0.003) {
+          output[i] += (Math.random() * 0.15);
+        }
+      } else if (type === 'ocean' || type === 'waves') {
+        // Rolling ocean wave spectrum
+        output[i] = (lastOut + 0.015 * white) / 1.015;
+        lastOut = output[i];
+      } else if (type === 'campfire') {
+        // Warm brown rumble + crackle pops
+        output[i] = (lastOut + 0.03 * white) / 1.03;
+        lastOut = output[i];
+        if (Math.random() < 0.0015) {
+          output[i] += (Math.random() > 0.5 ? 0.3 : -0.3);
+        }
       } else if (type === 'cafe') {
-        // Warm Hum
-        output[i] = (lastOut + 0.04 * white) / 1.04 + Math.sin(i * 0.01) * 0.01;
+        // Warm room hum
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        output[i] = (b0 + b1) * 0.05 + Math.sin(i * 0.005) * 0.005;
+      } else {
+        // Deep Brown Noise
+        output[i] = (lastOut + 0.02 * white) / 1.02;
         lastOut = output[i];
       }
     }
@@ -140,24 +156,44 @@ export function startAmbientSound(type = 'rain') {
     ambientSource.buffer = noiseBuffer;
     ambientSource.loop = true;
 
-    ambientGain = ctx.createGain();
-    const baseVolume = type === 'white' ? 0.04 : 0.08;
-    ambientGain.gain.setValueAtTime(baseVolume, ctx.currentTime);
+    // Acoustic Lowpass Filter to strip away harsh high-frequency static noise
+    ambientFilter = ctx.createBiquadFilter();
+    ambientFilter.type = 'lowpass';
 
-    // Dynamic LFO modulation for Ocean Waves
-    if (type === 'waves') {
+    if (type === 'rain') {
+      ambientFilter.frequency.setValueAtTime(750, ctx.currentTime); // Soft cozy rain
+    } else if (type === 'heavy_rain') {
+      ambientFilter.frequency.setValueAtTime(450, ctx.currentTime); // Heavy storm downpour
+    } else if (type === 'ocean' || type === 'waves') {
+      ambientFilter.frequency.setValueAtTime(600, ctx.currentTime);
+    } else if (type === 'campfire') {
+      ambientFilter.frequency.setValueAtTime(550, ctx.currentTime);
+    } else if (type === 'cafe') {
+      ambientFilter.frequency.setValueAtTime(800, ctx.currentTime);
+    } else {
+      ambientFilter.frequency.setValueAtTime(500, ctx.currentTime);
+    }
+
+    ambientGain = ctx.createGain();
+    const volume = (type === 'heavy_rain' ? 0.18 : 0.12);
+    ambientGain.gain.setValueAtTime(volume, ctx.currentTime);
+
+    // Dynamic LFO Filter modulation for Ocean Waves & Storm Sweeps
+    if (type === 'ocean' || type === 'waves') {
       ambientLfo = ctx.createOscillator();
       ambientLfoGain = ctx.createGain();
 
-      ambientLfo.frequency.setValueAtTime(0.12, ctx.currentTime); // Slow wave 8s cycle
-      ambientLfoGain.gain.setValueAtTime(0.05, ctx.currentTime);
+      // 9-second wave swell and retreat cycle
+      ambientLfo.frequency.setValueAtTime(0.11, ctx.currentTime);
+      ambientLfoGain.gain.setValueAtTime(350, ctx.currentTime);
 
       ambientLfo.connect(ambientLfoGain);
-      ambientLfoGain.connect(ambientGain.gain);
+      ambientLfoGain.connect(ambientFilter.frequency);
       ambientLfo.start();
     }
 
-    ambientSource.connect(ambientGain);
+    ambientSource.connect(ambientFilter);
+    ambientFilter.connect(ambientGain);
     ambientGain.connect(ctx.destination);
 
     ambientSource.start();
