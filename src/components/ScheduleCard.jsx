@@ -47,27 +47,54 @@ export default function ScheduleCard({
       </div>
 
       <div className="schedule-list">
-        {scheduleBlocks.map((block) => {
-          const isSelected = block.id === activeBlockId;
-          const isCurrentRealTime = realTimeActiveBlock && realTimeActiveBlock.id === block.id;
+        {scheduleBlocks && scheduleBlocks.length > 0 ? (
+          scheduleBlocks.map((block) => {
+            const isSelected = activeBlockId && block.id === activeBlockId;
+            const isCurrentRealTime = realTimeActiveBlock && realTimeActiveBlock.id === block.id;
 
-          return (
-            <div
-              key={block.id}
-              className={`schedule-row ${isSelected ? 'active' : ''} ${isCurrentRealTime ? 'is-now' : ''}`}
-              onClick={() => onSelectBlock(block)}
+            return (
+              <div
+                key={block.id}
+                className={`schedule-row ${isSelected ? 'active' : ''} ${isCurrentRealTime ? 'is-now' : ''}`}
+                onClick={() => onSelectBlock(block)}
+              >
+                <div className="schedule-time-col">
+                  <span className="schedule-time">{block.time}</span>
+                  {isCurrentRealTime && <span className="now-chip">NOW</span>}
+                </div>
+                <div className="schedule-info">
+                  <div className="schedule-item-title">{block.title}</div>
+                  {block.subtitle && <div className="schedule-item-subtitle">{block.subtitle}</div>}
+                </div>
+              </div>
+            );
+          })
+        ) : (
+          <div
+            style={{
+              textAlign: 'center',
+              padding: '2.5rem 1rem',
+              border: '2px dashed #E2E8F0',
+              borderRadius: '14px',
+              backgroundColor: '#F8FAFC',
+              margin: '0.25rem 0'
+            }}
+          >
+            <div style={{ fontSize: '2rem', marginBottom: '0.4rem' }}>📅</div>
+            <div style={{ fontWeight: '800', color: '#1E293B', fontSize: '0.98rem' }}>No Schedule Planned Today</div>
+            <p style={{ fontSize: '0.82rem', color: '#64748B', marginTop: '0.25rem', marginBottom: '1.1rem' }}>
+              Create custom time blocks to organize your deep work routines and breaks!
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary-sm"
+              onClick={onOpenPlanner}
+              style={{ margin: '0 auto' }}
             >
-              <div className="schedule-time-col">
-                <span className="schedule-time">{block.time}</span>
-                {isCurrentRealTime && <span className="now-chip">NOW</span>}
-              </div>
-              <div className="schedule-info">
-                <div className="schedule-item-title">{block.title}</div>
-                {block.subtitle && <div className="schedule-item-subtitle">{block.subtitle}</div>}
-              </div>
-            </div>
-          );
-        })}
+              <Edit3 size={15} /> Plan Today's Schedule
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1,7 +1,8 @@
 import React from 'react';
-import { Zap, Calendar, BarChart3, Flame, User } from 'lucide-react';
+import { Zap, Calendar, BarChart3, Flame, User, Cloud } from 'lucide-react';
+import { isSupabaseConfigured } from '../utils/supabaseClient';
 
-export default function NavigationHeader({ activeTab, onSelectTab, streakCount, activeUser, onOpenAuthModal }) {
+export default function NavigationHeader({ activeTab, onSelectTab, streakCount, activeUser, onOpenAuthModal, tomorrowCount = 0 }) {
   return (
     <header className="app-nav-header card">
       <div className="nav-brand" style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
@@ -33,9 +34,10 @@ export default function NavigationHeader({ activeTab, onSelectTab, streakCount, 
             cursor: 'pointer'
           }}
           onClick={onOpenAuthModal}
-          title="Click to Switch Account or Login"
+          title="Click to Switch Account, Sign In, or View Supabase Sync Status"
         >
-          <User size={14} /> {activeUser || 'User'}
+          {isSupabaseConfigured ? <Cloud size={14} color="#15803D" /> : <User size={14} />}
+          {activeUser || 'User'}
         </button>
       </div>
 
@@ -45,6 +47,12 @@ export default function NavigationHeader({ activeTab, onSelectTab, streakCount, 
           onClick={() => onSelectTab('focus')}
         >
           <Zap size={16} /> Focus Today
+        </button>
+        <button
+          className={`nav-tab-btn ${activeTab === 'tomorrow' ? 'active' : ''}`}
+          onClick={() => onSelectTab('tomorrow')}
+        >
+          <Calendar size={16} /> Tomorrow's Floor {tomorrowCount > 0 && `(${tomorrowCount})`}
         </button>
         <button
           className={`nav-tab-btn ${activeTab === 'archive' ? 'active' : ''}`}

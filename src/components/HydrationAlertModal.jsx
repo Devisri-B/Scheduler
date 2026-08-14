@@ -1,7 +1,14 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Droplet, Check, Clock } from 'lucide-react';
+import { playWaterBubbleSound } from '../utils/soundEngine';
 
 export default function HydrationAlertModal({ isOpen, onClose, onLogGlass, onSnooze }) {
+  useEffect(() => {
+    if (isOpen) {
+      playWaterBubbleSound();
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (

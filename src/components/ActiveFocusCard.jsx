@@ -50,12 +50,14 @@ export default function ActiveFocusCard({
   const focusPresets = [15, 25, 45, 60];
 
   const ambientOptions = [
-    { id: 'rain', label: '🌧️ Soft Rain' },
-    { id: 'heavy_rain', label: '⛈️ Heavy Rainstorm' },
-    { id: 'ocean', label: '🌊 Ocean Waves' },
-    { id: 'campfire', label: '🔥 Cozy Campfire' },
-    { id: 'cafe', label: '☕ Warm Cafe Ambience' },
-    { id: 'brown', label: '🪵 Deep Brown Noise' }
+    { id: 'rain', label: '🌧️ Rain' },
+    { id: 'rain_slow', label: '🌦️ Rain Slow' },
+    { id: 'continuous_rain', label: '🌧️ Continuous Rain' },
+    { id: 'heavy_rain', label: '🌧️ Heavy Rain' },
+    { id: 'rain_thunder', label: '⛈️ Rain and Thunder' },
+    { id: 'river_flow', label: '🏞️ River Flow' },
+    { id: 'river_slow_flow', label: '💧 River Slow Flow' },
+    { id: 'waves_air', label: '🌊 Waves and Air' }
   ];
 
   // Progress ring calculations
@@ -132,9 +134,9 @@ export default function ActiveFocusCard({
           </div>
         </div>
 
-        <h1 className="focus-title">{activeBlock?.title || 'Material B — technical + coding'}</h1>
+        <h1 className="focus-title">{activeBlock?.title || 'Ready to Focus'}</h1>
         <p className="focus-subtitle">
-          {activeBlock?.time || '13:30 – 18:00'}
+          {activeBlock?.time || 'Plan your daily schedule to set active time blocks'}
         </p>
       </div>
 
@@ -167,7 +169,7 @@ export default function ActiveFocusCard({
               setRitualState((p) => ({ ...p, intent: true }));
             }
           }}
-          placeholder="Material A"
+          placeholder="e.g. Work on project, study chapter, review code..."
         />
       </div>
 
@@ -211,22 +213,26 @@ export default function ActiveFocusCard({
           {isRunning ? (
             <>
               <Pause size={20} />
-              Pause pomodoro
+              {timerMode === 'break' ? 'Pause break' : 'Pause pomodoro'}
             </>
           ) : (
             <>
               <Play size={20} fill="currentColor" />
-              Start pomodoro
+              {timerMode === 'break' ? 'Resume break' : 'Start pomodoro'}
             </>
-          )}
+          ) }
         </button>
 
-        <div className="timer-secondary-row">
-          <button className="btn btn-secondary" onClick={onSkipBreak}>
+        <div className="timer-secondary-row" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button className="btn btn-secondary" onClick={onSkipBreak} title="Skip current break and return to focus">
             <FastForward size={16} />
             Skip break
           </button>
-          <button className="btn btn-drift" onClick={onOpenDriftModal}>
+          <button className="btn btn-secondary" onClick={onOpenVault} title="Save thought for after 6 PM without drift penalty">
+            <Inbox size={16} />
+            Quick Vault
+          </button>
+          <button className="btn btn-drift" onClick={onOpenDriftModal} title="Log distraction drift">
             <Compass size={16} />
             I drifted
           </button>

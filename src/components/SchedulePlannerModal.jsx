@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Edit3, X, Plus, Trash2, Check, Clock } from 'lucide-react';
 
 export default function SchedulePlannerModal({
@@ -8,15 +8,67 @@ export default function SchedulePlannerModal({
   onSaveSchedule
 }) {
   const [blocks, setBlocks] = useState(() => {
-    return (scheduleBlocks || []).map((b) => {
-      const parts = (b.time || '').split(/[-–—]/);
-      return {
-        ...b,
-        startTime: parts[0]?.trim() || '08:00',
-        endTime: parts[1]?.trim() || '09:00'
-      };
-    });
+    if (scheduleBlocks && scheduleBlocks.length > 0) {
+      return scheduleBlocks.map((b) => {
+        const parts = (b.time || '').split(/[-–—]/);
+        return {
+          ...b,
+          startTime: parts[0]?.trim() || '08:00',
+          endTime: parts[1]?.trim() || '09:00'
+        };
+      });
+    }
+    return [
+      {
+        id: `sched-${Date.now()}-1`,
+        startTime: '08:30',
+        endTime: '12:30',
+        title: 'Morning Focus Block',
+        subtitle: 'Core deep work & high-priority tasks'
+      },
+      {
+        id: `sched-${Date.now()}-2`,
+        startTime: '13:30',
+        endTime: '17:30',
+        title: 'Afternoon Focus Block',
+        subtitle: 'Technical execution & development'
+      }
+    ];
   });
+
+  useEffect(() => {
+    if (isOpen) {
+      if (scheduleBlocks && scheduleBlocks.length > 0) {
+        setBlocks(
+          scheduleBlocks.map((b) => {
+            const parts = (b.time || '').split(/[-–—]/);
+            return {
+              ...b,
+              startTime: parts[0]?.trim() || '08:00',
+              endTime: parts[1]?.trim() || '09:00'
+            };
+          })
+        );
+      } else {
+        setBlocks([
+          {
+            id: `sched-${Date.now()}-1`,
+            startTime: '08:30',
+            endTime: '12:30',
+            title: 'Morning Focus Block',
+            subtitle: 'Core deep work & high-priority tasks'
+          },
+          {
+            id: `sched-${Date.now()}-2`,
+            startTime: '13:30',
+            endTime: '17:30',
+            title: 'Afternoon Focus Block',
+            subtitle: 'Technical execution & development'
+          }
+        ]);
+      }
+    }
+  }, [isOpen, scheduleBlocks]);
 
   if (!isOpen) return null;
 

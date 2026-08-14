@@ -22,11 +22,13 @@ export default function TodayLogCard({ logs, onClearToday, onDeleteLogItem }) {
     <div className="card tl-log-card">
       <div className="card-header-row">
         <h2 className="card-title">TODAY'S LOG — THE HONEST RECORD</h2>
-        {logs.length > 0 && (
-          <button className="btn-text" onClick={onClearToday} title="Clear today's logs">
-            <Trash2 size={15} /> Clear Today
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          {logs.length > 0 && (
+            <button className="btn-text" onClick={onClearToday} title="Clear today's logs">
+              <Trash2 size={15} /> Clear Today Logs
+            </button>
+          )}
+        </div>
       </div>
 
       {sortedDrifts.length > 0 && (

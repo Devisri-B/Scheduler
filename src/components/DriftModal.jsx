@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AlertCircle, X, Check, Timer, Edit3, Play, Pause } from 'lucide-react';
 
 const DRIFT_PRESETS = [
+  'Cooking / Kitchen',
   'Re-planning / Overthinking',
   'Refine the app',
   'Social Media / Twitter / X',
@@ -402,29 +403,7 @@ export default function DriftModal({ isOpen, onClose, onLogDrift }) {
           )}
         </div>
 
-        {/* Capture Thought Input */}
-        <div style={{ marginBottom: '1.5rem' }}>
-          <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', letterSpacing: '0.08em', color: '#64748B', marginBottom: '0.4rem' }}>
-            CAPTURE THOUGHT FOR AFTER 6PM
-          </label>
-          <input
-            type="text"
-            style={{
-              width: '100%',
-              padding: '0.75rem 1rem',
-              fontSize: '0.95rem',
-              border: '1px solid #CBD5E1',
-              borderRadius: '8px',
-              backgroundColor: '#F8FAFC',
-              color: '#1E293B',
-              fontFamily: 'inherit',
-              display: 'block'
-            }}
-            placeholder='e.g. "Refine the app", "clear Downloads", "post to channel"'
-            value={customNote}
-            onChange={(e) => setCustomNote(e.target.value)}
-          />
-        </div>
+
 
         {/* Modal Actions */}
         <div

@@ -39,8 +39,8 @@ export default function TaskOvertimeModal({ isOpen, onClose, task, onAddMoreTime
           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', letterSpacing: '0.05em', color: '#64748B', marginBottom: '0.5rem' }}>
             NEED MORE TIME? (MINUTES)
           </label>
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-            {[10, 15, 25].map(m => (
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '0.5rem' }}>
+            {[5, 10, 15, 25].map(m => (
               <button
                 key={m}
                 type="button"
@@ -56,6 +56,26 @@ export default function TaskOvertimeModal({ isOpen, onClose, task, onAddMoreTime
                 +{m}m
               </button>
             ))}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: '700', color: '#64748B' }}>Or Custom:</span>
+            <input
+              type="number"
+              min="1"
+              max="180"
+              value={addMins}
+              onChange={(e) => setAddMins(Math.max(1, parseInt(e.target.value) || 1))}
+              style={{
+                width: '80px',
+                padding: '0.4rem 0.6rem',
+                borderRadius: '6px',
+                border: '1px solid #15803D',
+                fontWeight: '800',
+                fontSize: '0.9rem',
+                textAlign: 'center'
+              }}
+            />
+            <span style={{ fontSize: '0.8rem', fontWeight: '700', color: '#64748B' }}>mins</span>
           </div>
         </div>
 

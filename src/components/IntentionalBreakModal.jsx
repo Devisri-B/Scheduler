@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Coffee, Wind, Eye, Droplet, Check, Play, Timer } from 'lucide-react';
 import { playClickSound } from '../utils/audio';
+import { playBreakCompleteSound } from '../utils/soundEngine';
 
 export default function IntentionalBreakModal({ isOpen, onClose, onStartNextPomodoro }) {
   const [breakTimeLeft, setBreakTimeLeft] = useState(5 * 60); // 5 minutes
@@ -19,6 +20,8 @@ export default function IntentionalBreakModal({ isOpen, onClose, onStartNextPomo
       timer = setInterval(() => {
         setBreakTimeLeft((prev) => prev - 1);
       }, 1000);
+    } else if (isOpen && breakTimeLeft === 0) {
+      playBreakCompleteSound();
     }
     return () => {
       if (timer) clearInterval(timer);

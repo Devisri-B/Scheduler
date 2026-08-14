@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Calendar as CalendarIcon, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
 
 import { getLocalDateString, calculateStreak } from '../utils/historyStorage';
@@ -7,6 +7,12 @@ export default function DailyLogsArchive({ historyData }) {
   const dates = Object.keys(historyData || {}).sort().reverse();
   const [selectedDate, setSelectedDate] = useState(dates[0] || getLocalDateString());
   const streakInfo = calculateStreak(historyData || {});
+
+  useEffect(() => {
+    if (dates.length > 0 && !dates.includes(selectedDate)) {
+      setSelectedDate(dates[0]);
+    }
+  }, [dates, selectedDate]);
 
   const selectedDay = (historyData && historyData[selectedDate]) || {
     date: selectedDate,

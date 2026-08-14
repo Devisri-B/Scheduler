@@ -1,13 +1,18 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Archive, X, Trash2, CheckCircle2 } from 'lucide-react';
 
 export default function ThoughtVaultModal({
   isOpen,
   onClose,
   vaultItems,
+  onAddThought,
+  onToggleItemComplete,
+  onEditItem,
   onClearVault,
   onDeleteItem
 }) {
+  const [newThoughtText, setNewThoughtText] = useState('');
+
   if (!isOpen) return null;
 
   return (
@@ -79,6 +84,54 @@ export default function ThoughtVaultModal({
           All thoughts captured during drift moments are safely saved here so your mind stays 100% focused on current work until 6 PM.
         </div>
 
+        {/* Add New Thought Form */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (newThoughtText.trim()) {
+              onAddThought && onAddThought(newThoughtText.trim());
+              setNewThoughtText('');
+            }
+          }}
+          style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.25rem' }}
+        >
+          <textarea
+            placeholder="Capture a thought for later (e.g. Pay bills, Call friend)..."
+            value={newThoughtText}
+            onChange={(e) => setNewThoughtText(e.target.value)}
+            rows={3}
+            style={{
+              width: '100%',
+              padding: '0.65rem 0.85rem',
+              borderRadius: '10px',
+              border: '1px solid #CBD5E1',
+              fontSize: '0.88rem',
+              fontWeight: '600',
+              fontFamily: 'inherit',
+              resize: 'vertical',
+              minHeight: '75px',
+              overflowY: 'auto',
+              outline: 'none'
+            }}
+          />
+          <button
+            type="submit"
+            style={{
+              alignSelf: 'flex-end',
+              backgroundColor: '#EA580C',
+              color: '#FFFFFF',
+              border: 'none',
+              borderRadius: '10px',
+              padding: '0.55rem 1.25rem',
+              fontWeight: '800',
+              fontSize: '0.85rem',
+              cursor: 'pointer'
+            }}
+          >
+            Save Thought
+          </button>
+        </form>
+
         {/* Vault Items List */}
         <div style={{ marginBottom: '1.5rem' }}>
           {vaultItems.length === 0 ? (
@@ -100,49 +153,16 @@ export default function ThoughtVaultModal({
               </p>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', maxHeight: '300px', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', maxHeight: '320px', overflowY: 'auto' }}>
               {vaultItems.map((item, idx) => (
-                <div
+                <VaultItemRow
                   key={idx}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '0.85rem',
-                    backgroundColor: '#F8FAFC',
-                    border: '1px solid #E2E8F0',
-                    borderRadius: '10px',
-                    padding: '0.85rem 1rem'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1 }}>
-                    <span
-                      style={{
-                        fontSize: '0.72rem',
-                        fontWeight: '800',
-                        color: '#64748B',
-                        backgroundColor: '#E2E8F0',
-                        padding: '0.2rem 0.5rem',
-                        borderRadius: '6px',
-                        whiteSpace: 'nowrap'
-                      }}
-                    >
-                      {item.timestamp || 'Today'}
-                    </span>
-                    <span style={{ fontSize: '0.92rem', fontWeight: '600', color: '#1E293B' }}>
-                      {item.note || item.text || item.reason || 'Distracting thought'}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    style={{ background: 'none', border: 'none', color: '#94A3B8', cursor: 'pointer', padding: '4px' }}
-                    onClick={() => onDeleteItem && onDeleteItem(idx)}
-                    title="Remove thought"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
+                  item={item}
+                  idx={idx}
+                  onToggleComplete={() => onToggleItemComplete && onToggleItemComplete(idx)}
+                  onEditItem={(newNote) => onEditItem && onEditItem(idx, newNote)}
+                  onDeleteItem={() => onDeleteItem && onDeleteItem(idx)}
+                />
               ))}
             </div>
           )}
@@ -194,6 +214,146 @@ export default function ThoughtVaultModal({
             Close Vault
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function VaultItemRow({ item, idx, onToggleComplete, onEditItem, onDeleteItem }) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editValue, setEditValue] = useState(item.note || item.text || item.reason || '');
+
+  if (isEditing) {
+    return (
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '0.6rem',
+          backgroundColor: '#FFFFFF',
+          border: '2px solid #16A34A',
+          borderRadius: '12px',
+          padding: '0.9rem',
+          boxShadow: '0 4px 12px rgba(22, 163, 74, 0.15)'
+        }}
+      >
+        <label style={{ fontSize: '0.72rem', fontWeight: '800', color: '#15803D', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          EDIT VAULT THOUGHT
+        </label>
+        <textarea
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          rows={3}
+          style={{
+            width: '100%',
+            minHeight: '70px',
+            padding: '0.65rem 0.85rem',
+            borderRadius: '8px',
+            border: '1px solid #CBD5E1',
+            fontSize: '0.92rem',
+            fontWeight: '600',
+            fontFamily: 'inherit',
+            resize: 'vertical',
+            boxSizing: 'border-box'
+          }}
+          autoFocus
+        />
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+          <button
+            type="button"
+            style={{
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #CBD5E1',
+              color: '#475569',
+              borderRadius: '8px',
+              padding: '0.4rem 0.85rem',
+              fontSize: '0.82rem',
+              fontWeight: '700',
+              cursor: 'pointer'
+            }}
+            onClick={() => setIsEditing(false)}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            style={{
+              backgroundColor: '#16A34A',
+              color: '#FFFFFF',
+              border: 'none',
+              borderRadius: '8px',
+              padding: '0.4rem 1rem',
+              fontSize: '0.82rem',
+              fontWeight: '800',
+              cursor: 'pointer'
+            }}
+            onClick={() => {
+              if (editValue.trim()) {
+                onEditItem(editValue.trim());
+                setIsEditing(false);
+              }
+            }}
+          >
+            Save Changes
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '0.75rem',
+        backgroundColor: item.completed ? '#F1F5F9' : '#F8FAFC',
+        border: '1px solid #E2E8F0',
+        borderRadius: '10px',
+        padding: '0.75rem 0.85rem',
+        opacity: item.completed ? 0.65 : 1
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flex: 1 }}>
+        <input
+          type="checkbox"
+          checked={!!item.completed}
+          onChange={onToggleComplete}
+          style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: '#16A34A' }}
+        />
+
+        <span
+          style={{
+            fontSize: '0.92rem',
+            fontWeight: '600',
+            color: item.completed ? '#64748B' : '#1E293B',
+            textDecoration: item.completed ? 'line-through' : 'none',
+            flex: 1,
+            wordBreak: 'break-word'
+          }}
+        >
+          {item.note || item.text || item.reason || 'Distracting thought'}
+        </span>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+        <button
+          type="button"
+          style={{ background: 'none', border: 'none', color: '#64748B', cursor: 'pointer', padding: '4px', fontSize: '0.78rem', fontWeight: '700' }}
+          onClick={() => setIsEditing(true)}
+        >
+          Edit
+        </button>
+
+        <button
+          type="button"
+          style={{ background: 'none', border: 'none', color: '#94A3B8', cursor: 'pointer', padding: '4px' }}
+          onClick={onDeleteItem}
+          title="Remove thought"
+        >
+          <Trash2 size={16} />
+        </button>
       </div>
     </div>
   );

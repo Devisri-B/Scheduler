@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, RotateCcw, Trash2, Check, Play, Timer, Pencil, Clock, GripVertical } from 'lucide-react';
+import { Plus, RotateCcw, Trash2, Check, Play, Timer, Pencil, Clock, GripVertical, FastForward } from 'lucide-react';
 
 export default function TodayFloorCard({
   floorItems,
@@ -10,7 +10,9 @@ export default function TodayFloorCard({
   onResetFloor,
   activeTaskId,
   onStartTask,
-  onReorderItems
+  onReorderItems,
+  onDeferUnfinishedToTomorrow,
+  onStartFreshNewDay
 }) {
   const [isAdding, setIsAdding] = useState(false);
   const [title, setTitle] = useState('');
@@ -26,12 +28,22 @@ export default function TodayFloorCard({
   // Drag & Drop State
   const [draggedIndex, setDraggedIndex] = useState(null);
 
-  // Calculate total time metrics across all tasks on the floor
+  // Calculate metrics
   const totalEstMinutes = floorItems.reduce((acc, item) => acc + (item.estimatedMinutes || 25), 0);
   const totalElapsedSeconds = floorItems.reduce((acc, item) => acc + (item.elapsedSeconds || 0), 0);
-  const totalEstHours = (totalEstMinutes / 60).toFixed(1);
-  const totalPomodoros = Math.ceil(totalEstMinutes / 25);
+  
+  // Remaining estimated time for incomplete, non-skipped tasks
+  const activeIncompleteItems = floorItems.filter(i => !i.completed && !i.skipped);
+  const remainingEstMinutes = activeIncompleteItems.reduce((acc, item) => {
+    const elapsedMins = Math.floor((item.elapsedSeconds || 0) / 60);
+    const remainingForTask = Math.max(0, (item.estimatedMinutes || 25) - elapsedMins);
+    return acc + remainingForTask;
+  }, 0);
+
+  const remainingEstHours = (remainingEstMinutes / 60).toFixed(1);
+  const totalPomodoros = Math.ceil(remainingEstMinutes / 25);
   const completedCount = floorItems.filter(i => i.completed).length;
+  const skippedCount = floorItems.filter(i => i.skipped).length;
 
   const handleDragStart = (e, index) => {
     setDraggedIndex(index);
@@ -103,29 +115,110 @@ export default function TodayFloorCard({
 
   return (
     <div className="card floor-card">
-      <div className="card-header-row">
-        <h2 className="card-title">TODAY'S FLOOR — DO ONLY THESE THREE</h2>
-        <div className="card-actions">
+      <div className="card-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+        <h2 className="card-title" style={{ margin: 0, fontSize: '1.15rem', fontWeight: '800', letterSpacing: '0.5px' }}>
+          TODAY'S FLOOR
+        </h2>
+        <div className="card-actions" style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
           {!isAdding && (
             <button
-              className="btn-text"
+              type="button"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                backgroundColor: '#0284C7',
+                color: '#FFFFFF',
+                border: 'none',
+                padding: '0.35rem 0.75rem',
+                borderRadius: '8px',
+                fontSize: '0.82rem',
+                fontWeight: '700',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease'
+              }}
               onClick={() => setIsAdding(true)}
               title="Add Task to Floor"
             >
-              <Plus size={16} /> Add Task
+              <Plus size={15} /> Add Task
+            </button>
+          )}
+          {floorItems.some(i => !i.completed && !i.skipped) && (
+            <button
+              type="button"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                backgroundColor: '#FFF7ED',
+                border: '1px solid #FFEDD5',
+                color: '#EA580C',
+                padding: '0.35rem 0.75rem',
+                borderRadius: '8px',
+                fontSize: '0.82rem',
+                fontWeight: '700',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease'
+              }}
+              onClick={() => {
+                const unfinished = floorItems.filter(i => !i.completed && !i.skipped);
+                if (onDeferUnfinishedToTomorrow) {
+                  onDeferUnfinishedToTomorrow(unfinished);
+                }
+              }}
+              title="Select specific unfinished tasks to move to tomorrow's floor"
+            >
+              <Clock size={14} /> Move to Tomorrow
+            </button>
+          )}
+          {onStartFreshNewDay && (
+            <button
+              type="button"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                backgroundColor: '#F0FDF4',
+                border: '1px solid #BBF7D0',
+                color: '#15803D',
+                padding: '0.35rem 0.75rem',
+                borderRadius: '8px',
+                fontSize: '0.82rem',
+                fontWeight: '700',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease'
+              }}
+              onClick={onStartFreshNewDay}
+              title="Start a fresh new day: reset daily counters and archive yesterday"
+            >
+              🌅 Start New Day
             </button>
           )}
           <button
-            className="btn-text"
+            type="button"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              backgroundColor: '#F8FAFC',
+              border: '1px solid #E2E8F0',
+              color: '#64748B',
+              padding: '0.35rem 0.65rem',
+              borderRadius: '8px',
+              fontSize: '0.82rem',
+              fontWeight: '600',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease'
+            }}
             onClick={onResetFloor}
             title="Reset Floor Tasks to Default"
           >
-            <RotateCcw size={15} /> Reset
+            <RotateCcw size={14} /> Reset
           </button>
         </div>
       </div>
 
-      {/* Total Planned Time Summary Banner */}
+      {/* Total & Remaining Planned Time Summary Banner */}
       {floorItems.length > 0 && (
         <div style={{
           backgroundColor: '#F8FAFC',
@@ -141,16 +234,21 @@ export default function TodayFloorCard({
         }}>
           <div>
             <div style={{ fontSize: '0.72rem', fontWeight: '800', color: '#64748B', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-              TOTAL PLANNED TIME TODAY
+              REMAINING PLANNED TIME TODAY
             </div>
             <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#15803D', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
-              <Clock size={18} /> {totalEstMinutes}m ({totalEstHours} hrs · ~{totalPomodoros} Pomodoros)
+              <Clock size={18} /> {remainingEstMinutes}m ({remainingEstHours} hrs · ~{totalPomodoros} Pomodoros)
             </div>
+            {totalEstMinutes !== remainingEstMinutes && (
+              <div style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: '600', marginTop: '2px' }}>
+                Total Initial Plan: {totalEstMinutes}m ({(totalEstMinutes/60).toFixed(1)} hrs)
+              </div>
+            )}
           </div>
 
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '0.78rem', fontWeight: '800', color: '#1E293B', backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', padding: '0.35rem 0.75rem', borderRadius: '8px' }}>
-              {completedCount} / {floorItems.length} Tasks Done
+              {completedCount} / {floorItems.length} Done {skippedCount > 0 ? `(${skippedCount} Skipped)` : ''}
             </span>
             <span style={{ fontSize: '0.78rem', fontWeight: '800', color: '#15803D', backgroundColor: '#DCFCE7', border: '1px solid #86EFAC', padding: '0.35rem 0.75rem', borderRadius: '8px' }}>
               ⏱ {Math.floor(totalElapsedSeconds / 60)}m Tracked
@@ -176,12 +274,19 @@ export default function TodayFloorCard({
 
           <div className="form-input-group">
             <label className="form-label">TASK DETAILS / SUBTEXT (Optional)</label>
-            <input
-              type="text"
+            <textarea
               className="input-field input-full-width"
               placeholder="e.g. Focus on bias-variance decomposition"
               value={subtitle}
               onChange={(e) => setSubtitle(e.target.value)}
+              rows={3}
+              style={{
+                fontFamily: 'inherit',
+                resize: 'vertical',
+                minHeight: '75px',
+                overflowY: 'auto',
+                padding: '0.65rem 0.85rem'
+              }}
             />
           </div>
           
@@ -271,11 +376,18 @@ export default function TodayFloorCard({
                 </div>
                 <div className="form-input-group">
                   <label className="form-label">SUBTEXT (Optional)</label>
-                  <input
-                    type="text"
+                  <textarea
                     className="input-field input-full-width"
                     value={editSubtitle}
                     onChange={(e) => setEditSubtitle(e.target.value)}
+                    rows={3}
+                    style={{
+                      fontFamily: 'inherit',
+                      resize: 'vertical',
+                      minHeight: '75px',
+                      overflowY: 'auto',
+                      padding: '0.65rem 0.85rem'
+                    }}
                   />
                 </div>
                 <div className="form-input-group">
@@ -338,14 +450,16 @@ export default function TodayFloorCard({
               </div>
 
               <div className="floor-item-content">
-                <div className="floor-item-title">{item.title}</div>
+                <div className="floor-item-title" style={{ textDecoration: item.skipped ? 'line-through' : 'none', opacity: item.skipped ? 0.65 : 1 }}>
+                  {item.title} {item.skipped && <span style={{ fontSize: '0.72rem', color: '#EA580C', fontWeight: '800', backgroundColor: '#FFEDD5', padding: '0.15rem 0.45rem', borderRadius: '4px', textDecoration: 'none', marginLeft: '6px' }}>Skipped</span>}
+                </div>
                 {item.subtitle && <div className="floor-item-subtitle">{item.subtitle}</div>}
                 <div style={{ fontSize: '0.78rem', color: isOvertime ? '#DC2626' : (isTaskActive ? '#15803D' : '#64748B'), marginTop: '4px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <Timer size={12} /> {minsElapsed}m / {estMins}m {isOvertime && '(Overtime)'}
                 </div>
               </div>
 
-              {!item.completed && (
+              {!item.completed && !item.skipped && (
                 <button
                   type="button"
                   style={{
@@ -363,6 +477,19 @@ export default function TodayFloorCard({
                   {isTaskActive ? <Timer size={20} /> : <Play size={20} />}
                 </button>
               )}
+
+              <button
+                type="button"
+                className="btn-delete"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (onUpdateItem) onUpdateItem({ ...item, skipped: !item.skipped });
+                }}
+                title={item.skipped ? "Unskip task" : "Skip task"}
+                style={{ color: item.skipped ? '#EA580C' : '#64748B' }}
+              >
+                <FastForward size={15} />
+              </button>
 
               <button
                 type="button"

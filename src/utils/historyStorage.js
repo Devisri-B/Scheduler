@@ -7,9 +7,11 @@ export function getLocalDateString(d = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-export function loadHistoryData() {
+export function loadHistoryData(username = 'Guest') {
   try {
-    const raw = localStorage.getItem(HISTORY_KEY);
+    const userKey = (username || 'Guest').toLowerCase();
+    const key = `focus_history_records_${userKey}`;
+    const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : {};
   } catch (e) {
     console.error('Failed to load history data', e);
@@ -17,9 +19,11 @@ export function loadHistoryData() {
   }
 }
 
-export function saveDayHistory(dateStr, dayData) {
+export function saveDayHistory(dateStr, dayData, username = 'Guest') {
   try {
-    const history = loadHistoryData();
+    const userKey = (username || 'Guest').toLowerCase();
+    const key = `focus_history_records_${userKey}`;
+    const history = loadHistoryData(username);
     history[dateStr] = {
       date: dateStr,
       minFocused: dayData.minFocused || 0,
@@ -31,14 +35,15 @@ export function saveDayHistory(dateStr, dayData) {
       isFloorSuccess: dayData.floorItems ? dayData.floorItems.every(i => i.completed) : false,
       logs: dayData.logs || []
     };
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    localStorage.setItem(key, JSON.stringify(history));
   } catch (e) {
     console.error('Failed to save day history', e);
   }
 }
 
-export function calculateStreak(historyData) {
-  const dates = Object.keys(historyData).sort().reverse();
+export function calculateStreak(historyData = {}) {
+  const safeHistory = historyData || {};
+  const dates = Object.keys(safeHistory).sort().reverse();
   if (dates.length === 0) return { currentStreak: 0, maxStreak: 0 };
 
   let currentStreak = 0;
@@ -49,7 +54,7 @@ export function calculateStreak(historyData) {
 
   // Calculate streaks
   for (let i = 0; i < dates.length; i++) {
-    const day = historyData[dates[i]];
+    const day = safeHistory[dates[i]];
     if (day && (day.pomodorosCompleted > 0 || day.floorCompletedCount > 0)) {
       tempStreak++;
       if (tempStreak > maxStreak) maxStreak = tempStreak;
@@ -62,7 +67,7 @@ export function calculateStreak(historyData) {
   let checkDate = new Date();
   while (true) {
     const dateStr = getLocalDateString(checkDate);
-    const day = historyData[dateStr];
+    const day = safeHistory[dateStr];
     if (day && (day.pomodorosCompleted > 0 || day.floorCompletedCount > 0)) {
       currentStreak++;
       checkDate.setDate(checkDate.getDate() - 1);
@@ -79,7 +84,7 @@ export function calculateStreak(historyData) {
   return { currentStreak, maxStreak: Math.max(currentStreak, maxStreak) };
 }
 
-export function calculateMonthlyStats(historyData, year, month) {
+export function calculateMonthlyStats(historyData = {}, year, month) {
   // month is 0-indexed (0 = Jan, 11 = Dec)
   let totalMinFocused = 0;
   let totalPomodoros = 0;
@@ -88,7 +93,9 @@ export function calculateMonthlyStats(historyData, year, month) {
   let daysActive = 0;
   let floorSuccessDays = 0;
 
-  Object.entries(historyData).forEach(([dateStr, day]) => {
+  const safeHistory = historyData || {};
+
+  Object.entries(safeHistory).forEach(([dateStr, day]) => {
     // Parse YYYY-MM-DD in local time
     const parts = dateStr.split('-');
     if (parts.length === 3) {
