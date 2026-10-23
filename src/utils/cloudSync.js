@@ -99,14 +99,14 @@ export async function fetchCloudUserData(username, userId = null) {
 
         const cloudTimestamp = cloudState?.updatedAt || 0;
 
-        // If local data exists and is newer or equal, keep local data and ensure cloud has it
-        if (localData && localTimestamp >= cloudTimestamp && localData?.floorItems?.length > 0) {
+        // If local data exists and is newer or equal to cloud timestamp, local state is the source of truth (including task deletions and new day resets)
+        if (localData && localTimestamp >= cloudTimestamp) {
           syncUserDataToCloud(username, localData, sessionData?.session);
           return localData;
         }
 
-        // If cloud data is newer or has content, use cloud data and update local storage
-        if (cloudState && Object.keys(cloudState).length > 0) {
+        // If cloud data is strictly newer, use cloud data and update local storage
+        if (cloudState && cloudTimestamp > localTimestamp) {
           saveAppData(cloudState, username);
           return cloudState;
         }
